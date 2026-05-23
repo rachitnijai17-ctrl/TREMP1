@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vortex - Smart Expense Tracker & Analytics</title>
+    <!-- Fonts and Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Main Style -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <!-- Ambient Glowing Background Circles -->
+    <div class="ambient-bg">
+        <div class="glow-circle glow-circle-1" id="glow1"></div>
+        <div class="glow-circle glow-circle-2" id="glow2"></div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" style="position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; pointer-events: none;"></div>
+
+    <!-- ================= AUTHENTICATION VIEW ================= -->
+    <div class="auth-wrapper" id="auth-view">
+        <div class="auth-container">
+            <div class="auth-logo">
+                <i class="fa-solid fa-chart-line"></i>
+                <span>VORTEX</span>
+            </div>
+            
+            <!-- Login Form Section -->
+            <div id="login-form-section">
+                <h2 class="auth-title">Welcome Back</h2>
+                <p class="auth-subtitle">Monitor and optimize your financial portfolio</p>
+                <form id="login-form" onsubmit="event.preventDefault(); handleAuth('login');">
+                    <div class="form-group">
+                        <label class="form-label" for="login-email">EMAIL ADDRESS</label>
+                        <div class="input-wrapper">
+                            <input type="email" id="login-email" class="form-input" placeholder="name@example.com" required>
+                            <i class="fa-regular fa-envelope input-icon"></i>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="login-password">PASSWORD</label>
+                        <div class="input-wrapper">
+                            <input type="password" id="login-password" class="form-input" placeholder="••••••••" required>
+                            <i class="fa-solid fa-lock input-icon"></i>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn-primary">
+                        Sign In <i class="fa-solid fa-arrow-right-to-bracket"></i>
+                    </button>
+                </form>
+                <div class="auth-footer">
+                    Don't have an account? <a href="#" class="auth-link" onclick="toggleAuthForms(false)">Create one</a>
+                </div>
+            </div>
+
+            <!-- Signup Form Section -->
+            <div id="signup-form-section" style="display: none;">
+                <h2 class="auth-title">Create Account</h2>
+                <p class="auth-subtitle">Start your intelligent tracking journey</p>
+                <form id="signup-form" onsubmit="event.preventDefault(); handleAuth('signup');">
+                    <div class="form-group">
+                        <label class="form-label" for="signup-name">FULL NAME</label>
+                        <div class="input-wrapper">
+                            <input type="text" id="signup-name" class="form-input" placeholder="John Doe" required>
+                            <i class="fa-regular fa-user input-icon"></i>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="signup-email">EMAIL ADDRESS</label>
+                        <div class="input-wrapper">
+                            <input type="email" id="signup-email" class="form-input" placeholder="name@example.com" required>
+                            <i class="fa-regular fa-envelope input-icon"></i>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="signup-password">PASSWORD</label>
+                        <div class="input-wrapper">
+                            <input type="password" id="signup-password" class="form-input" placeholder="••••••••" required>
+                            <i class="fa-solid fa-lock input-icon"></i>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn-primary">
+                        Get Started <i class="fa-solid fa-user-plus"></i>
+                    </button>
+                </form>
+                <div class="auth-footer">
+                    Already have an account? <a href="#" class="auth-link" onclick="toggleAuthForms(true)">Sign In</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= MAIN WEB APP CONTAINER ================= -->
+    <div class="app-container" id="app-dashboard-layout" style="display: none;">
+        <!-- Sidebar Navigation -->
+        <aside class="app-sidebar">
+            <div class="sidebar-brand">
+                <i class="fa-solid fa-chart-line"></i>
+                <span>VORTEX</span>
+            </div>
+            <ul class="sidebar-menu">
+                <li class="sidebar-item active" id="menu-dashboard" onclick="switchView('dashboard')">
+                    <a href="#" class="sidebar-link">
+                        <i class="fa-solid fa-house"></i>
+                        <span>Dashboard</span>
+                    </a>
+                </li>
+                <li class="sidebar-item" id="menu-transactions" onclick="switchView('add-transaction')">
+                    <a href="#" class="sidebar-link">
+                        <i class="fa-solid fa-circle-plus"></i>
+                        <span>Add Record</span>
+                    </a>
+                </li>
+                <li class="sidebar-item" id="menu-analytics" onclick="switchView('analytics')">
+                    <a href="#" class="sidebar-link">
+                        <i class="fa-solid fa-chart-line"></i>
+                        <span>Analytics & Spikes</span>
+                    </a>
+                </li>
+                <li class="sidebar-item" id="menu-budgets" onclick="switchView('budgets')">
+                    <a href="#" class="sidebar-link">
+                        <i class="fa-solid fa-wallet"></i>
+                        <span>Budgets</span>
+                    </a>
+                </li>
+                <li class="sidebar-item" id="menu-settings" onclick="switchView('settings')">
+                    <a href="#" class="sidebar-link">
+                        <i class="fa-solid fa-sliders"></i>
+                        <span>Settings</span>
+                    </a>
+                </li>
+            </ul>
+
+            <!-- Sidebar User Profile Footer -->
+            <div class="sidebar-user">
+                <div class="user-avatar" id="avatar-letters">US</div>
+                <div class="user-info">
+                    <div class="user-name" id="profile-display-name">User</div>
+                    <div class="user-role" id="profile-display-role">Project Reviewer</div>
+                </div>
+                <button onclick="handleLogout()" style="background: none; border: none; color: var(--text-muted); cursor: pointer; margin-left: auto; transition: var(--transition);" title="Sign Out">
+                    <i class="fa-solid fa-right-from-bracket" style="font-size: 16px;"></i>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main View Area -->
+        <main class="app-content">
+            <!-- Navbar Header -->
+            <header class="app-navbar">
+                <h1 class="nav-title" id="page-title">Dashboard Overview</h1>
+                <div class="nav-actions">
+                    <!-- Light / Dark Mode Toggle -->
+                    <button class="nav-btn" onclick="toggleTheme()" title="Toggle Theme">
+                        <i class="fa-solid fa-moon" id="theme-btn-icon"></i>
+                    </button>
+                    <!-- Notification Button -->
+                    <button class="nav-btn" onclick="openAlertsModal()" title="Alerts & Warnings">
+                        <i class="fa-solid fa-bell"></i>
+                        <span class="badge-dot" id="alert-dot" style="display: none;"></span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Scrollable View Wrapper -->
+            <div class="view-wrapper" id="print-area">
+                
+                <!-- ================= 1. DASHBOARD VIEW ================= -->
+                <section class="view-section active" id="view-dashboard">
+                    <!-- KPI Cards Grid -->
+                    <div class="kpi-grid">
+                        <!-- Card 1: Total Income -->
+                        <div class="glass-card kpi-card card-success">
+                            <div class="kpi-header">
+                                <span class="kpi-title">Total Income</span>
+                                <div class="kpi-icon success"><i class="fa-solid fa-money-bill-trend-up"></i></div>
+                            </div>
+                            <div>
+                                <h3 class="kpi-value" id="dashboard-income">$0.00</h3>
+                                <div class="kpi-trend up">
+                                    <i class="fa-solid fa-arrow-trend-up"></i> <span id="income-trend-pct">+0%</span> this month
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Card 2: Total Expenses -->
+                        <div class="glass-card kpi-card card-alert">
+                            <div class="kpi-header">
+                                <span class="kpi-title">Total Expenses</span>
+                                <div class="kpi-icon danger"><i class="fa-solid fa-money-bill-transfer"></i></div>
+                            </div>
+                            <div>
+                                <h3 class="kpi-value" id="dashboard-expenses">$0.00</h3>
+                                <div class="kpi-trend down" id="expense-trend-color">
+                                    <i class="fa-solid fa-arrow-trend-down" id="expense-trend-icon"></i> <span id="expense-trend-pct">+0%</span> vs last week
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Card 3: Remaining Balance -->
+                        <div class="glass-card kpi-card">
+                            <div class="kpi-header">
+                                <span class="kpi-title">Net Balance</span>
+                                <div class="kpi-icon blue"><i class="fa-solid fa-scale-balanced"></i></div>
+                            </div>
+                            <div>
+                                <h3 class="kpi-value" id="dashboard-balance">$0.00</h3>
+                                <div class="kpi-trend neutral" id="balance-warning-indicator">
+                                    <i class="fa-solid fa-circle-check"></i> Safe spending margin
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Card 4: Savings Rate -->
+                        <div class="glass-card kpi-card">
+                            <div class="kpi-header">
+                                <span class="kpi-title">Savings Rate</span>
+                                <div class="kpi-icon purple"><i class="fa-solid fa-piggy-bank"></i></div>
+                            </div>
+                            <div>
+                                <h3 class="kpi-value" id="dashboard-savings">0%</h3>
+                                <div class="kpi-trend up" id="savings-trend-indicator">
+                                    Target: <span id="target-savings-label">0%</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Main Dashboard Charts and Lists Layout -->
+                    <div class="dashboard-grid">
+                        <!-- Charting Area -->
+                        <div class="dashboard-charts-column">
+                            <div class="dashboard-charts">
+                                <!-- Chart 1: Monthly expenses bar graph -->
+                                <div class="glass-card">
+                                    <h3 class="section-title"><i class="fa-solid fa-chart-simple text-primary"></i> Monthly Expenses</h3>
+                                    <div style="height: 240px; position: relative;">
+                                        <canvas id="chart-monthly-bar"></canvas>
+                                    </div>
+                                </div>
+                                <!-- Chart 2: Category Pie chart -->
+                                <div class="glass-card">
+                                    <h3 class="section-title"><i class="fa-solid fa-chart-pie text-primary"></i> Categories</h3>
+                                    <div style="height: 240px; position: relative; display: flex; align-items: center; justify-content: center;">
+                                        <canvas id="chart-category-pie"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Recent Transactions Table -->
+                            <div class="glass-card" style="margin-bottom: 24px;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                                    <h3 class="section-title" style="margin-bottom: 0;"><i class="fa-solid fa-clock-rotate-left"></i> Recent Activity</h3>
+                                    <button class="auth-link" style="background: none; border: none; font-size: 13px; font-weight: 700; cursor: pointer;" onclick="switchView('analytics')">View All</button>
+                                </div>
+                                <div class="transaction-list" id="dashboard-recent-transactions">
+                                    <!-- Populated dynamically via JS -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Side widgets (AI Advice, Budget warnings) -->
+                        <div class="dashboard-sidebar-column">
+                            <!-- Budget Warning Section -->
+                            <div class="glass-card" style="margin-bottom: 24px;" id="dashboard-budget-card">
+                                <h3 class="section-title"><i class="fa-solid fa-triangle-exclamation text-warning"></i> Budget Status</h3>
+                                <div class="budget-progress-container" id="dashboard-budget-progress">
+                                    <!-- Populated dynamically via JS -->
+                                </div>
+                            </div>
+
+                            <!-- Smart AI Suggestions Panel -->
+                            <div class="glass-card">
+                                <h3 class="section-title"><i class="fa-solid fa-brain text-purple"></i> Cognitive Spending Insights</h3>
+                                <div class="ai-panel" id="dashboard-ai-insights">
+                                    <!-- Populated dynamically via JS -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ================= 2. ADD TRANSACTION VIEW ================= -->
+                <section class="view-section" id="view-add-transaction">
+                    <div style="max-width: 600px; margin: 0 auto;">
+                        <div class="glass-card">
+                            <h3 class="section-title" style="justify-content: center;"><i class="fa-solid fa-receipt"></i> Log New Transaction</h3>
+                            <form id="add-transaction-form" onsubmit="event.preventDefault(); submitTransactionForm(false);">
+                                <!-- Mode Selector -->
+                                <div class="transaction-type-selector">
+                                    <div class="type-btn active expense" id="form-type-expense" onclick="setFormType('expense', false)">Expense</div>
+                                    <div class="type-btn income" id="form-type-income" onclick="setFormType('income', false)">Income</div>
+                                </div>
+
+                                <!-- Big Amount Input -->
+                                <div class="amount-input-wrapper">
+                                    <div class="form-label" style="text-align: center;">AMOUNT</div>
+                                    <input type="number" step="0.01" min="0.01" class="amount-input" id="form-amount" placeholder="0.00" required>
+                                </div>
+
+                                <!-- Category Selection -->
+                                <div class="form-group">
+                                    <label class="form-label" for="form-category">CATEGORY</label>
+                                    <div class="input-wrapper">
+                                        <select id="form-category" class="form-input" style="padding-left: 16px; appearance: none;" required>
+                                            <!-- Options populated via JS -->
+                                        </select>
+                                        <i class="fa-solid fa-chevron-down" style="position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--text-muted);"></i>
+                                    </div>
+                                </div>
+
+                                <!-- Date Picker -->
+                                <div class="form-group">
+                                    <label class="form-label" for="form-date">DATE</label>
+                                    <div class="input-wrapper">
+                                        <input type="date" id="form-date" class="form-input" style="padding-left: 16px;" required>
+                                    </div>
+                                </div>
+
+                                <!-- Description -->
+                                <div class="form-group">
+                                    <label class="form-label" for="form-desc">MEMO / DESCRIPTION</label>
+                                    <div class="input-wrapper">
+                                        <input type="text" id="form-desc" class="form-input" placeholder="e.g. Starbucks Mocha, Gas refuel..." required>
+                                        <i class="fa-solid fa-pen-nib input-icon"></i>
+                                    </div>
+                                </div>
+
+                                <button type="submit" class="btn-primary" style="margin-top: 30px;">
+                                    Commit Record <i class="fa-solid fa-floppy-disk"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ================= 3. ANALYTICS & SPIKE VIEW ================= -->
+                <section class="view-section" id="view-analytics">
+                    <!-- High-Risk/Spike Notifications Banner Area -->
+                    <div id="analytics-alerts-container">
+                        <!-- Injected via JavaScript when spikes occur -->
+                    </div>
+
+                    <!-- Layout: Left (Detailed Charts & Table), Right (Spike list & AI savings tips) -->
+                    <div class="analytics-grid">
+                        
+                        <!-- Graph Section -->
+                        <div style="display: flex; flex-direction: column; gap: 24px;">
+                            <!-- Line chart with Neon Glowing Spikes -->
+                            <div class="glass-card">
+                                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
+                                    <div>
+                                        <h3 class="section-title" style="margin-bottom: 4px;">
+                                            <i class="fa-solid fa-chart-line text-primary"></i> Daily Spending Trend
+                                        </h3>
+                                        <p style="font-size: 12px; color: var(--text-secondary);">Glowing red nodes represent detected mathematical expenditure anomalies (Spikes)</p>
+                                    </div>
+                                    <div style="display: flex; gap: 8px;">
+                                        <span style="font-size: 11px; background: rgba(16, 185, 129, 0.1); color: var(--accent-success); padding: 4px 8px; border-radius: 4px; font-weight: 700;">
+                                            <i class="fa-solid fa-circle" style="font-size: 8px; margin-right: 4px;"></i> Normal Baseline
+                                        </span>
+                                        <span style="font-size: 11px; background: rgba(239, 68, 68, 0.1); color: var(--accent-danger); padding: 4px 8px; border-radius: 4px; font-weight: 700; border: 1px solid rgba(239, 68, 68, 0.2);" id="glowing-spikes-legend">
+                                            <span class="glowing-point-alert" style="width: 6px; height: 6px; vertical-align: middle; margin-right: 4px;"></span> Spike Anomalies
+                                        </span>
+                                    </div>
+                                </div>
+                                <div style="height: 320px; position: relative;">
+                                    <canvas id="chart-trend-spikes"></canvas>
+                                </div>
+                            </div>
+
+                            <!-- Budget vs Expenses comparison chart -->
+                            <div class="glass-card">
+                                <h3 class="section-title"><i class="fa-solid fa-chart-column"></i> Category-wise Budget Allocation vs Expense</h3>
+                                <div style="height: 240px; position: relative;">
+                                    <canvas id="chart-budget-vs-actual"></canvas>
+                                </div>
+                            </div>
+
+                            <!-- All Transactions list with Search & Filter -->
+                            <div class="glass-card table-card">
+                                <div style="padding: 24px; border-bottom: 1px solid var(--border-color);">
+                                    <h3 class="section-title" style="margin-bottom: 16px;"><i class="fa-solid fa-list-check"></i> Transaction Ledger</h3>
+                                    
+                                    <!-- Search & Filter Controls -->
+                                    <div class="filter-bar">
+                                        <input type="text" id="filter-search" class="filter-input" placeholder="Search by name/note..." oninput="filterTransactionsLedger()" style="flex: 1; min-width: 180px;">
+                                        <select id="filter-category" class="filter-input" onchange="filterTransactionsLedger()">
+                                            <option value="all">All Categories</option>
+                                            <!-- Dynamically filled -->
+                                        </select>
+                                        <select id="filter-type" class="filter-input" onchange="filterTransactionsLedger()">
+                                            <option value="all">All Types</option>
+                                            <option value="expense">Expenses Only</option>
+                                            <option value="income">Income Only</option>
+                                        </select>
+                                        <button class="btn-primary" style="width: auto; padding: 10px 16px; font-size: 13px; border-radius: var(--border-radius-sm); box-shadow: none;" onclick="exportToPDF()">
+                                            Export PDF <i class="fa-solid fa-file-pdf"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="table-responsive">
+                                    <table class="custom-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Date</th>
+                                                <th>Memo</th>
+                                                <th>Category</th>
+                                                <th>Type</th>
+                                                <th style="text-align: right;">Amount</th>
+                                                <th style="text-align: center;">Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="ledger-table-body">
+                                            <!-- Populated dynamically via JS -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right Panel: Spike Analysis & Prediction -->
+                        <div style="display: flex; flex-direction: column; gap: 24px;">
+                            <!-- Prediction Cards -->
+                            <div class="glass-card">
+                                <h3 class="section-title"><i class="fa-solid fa-chart-line text-purple"></i> Smart Forecast Models</h3>
+                                <div style="display: flex; flex-direction: column; gap: 16px;" id="predictive-models-container">
+                                    <!-- Injected dynamically via JS -->
+                                </div>
+                            </div>
+
+                            <!-- Spike Reduction Suggestions Panel -->
+                            <div class="glass-card card-alert">
+                                <h3 class="section-title"><i class="fa-solid fa-shield-halved text-danger"></i> Spike Reduction Action Plan</h3>
+                                <div style="display: flex; flex-direction: column; gap: 14px;" id="spike-reduction-suggestions">
+                                    <!-- Filled dynamically depending on detected spikes -->
+                                </div>
+                            </div>
+
+                            <!-- Stats Counters -->
+                            <div class="glass-card">
+                                <h3 class="section-title"><i class="fa-solid fa-chart-line"></i> Counter Metrics</h3>
+                                <div class="trend-compare-grid">
+                                    <div class="trend-compare-card">
+                                        <div class="trend-label">Daily Average</div>
+                                        <div class="trend-value" id="stats-daily-avg">$0.00</div>
+                                    </div>
+                                    <div class="trend-compare-card">
+                                        <div class="trend-label">Spike Incidents</div>
+                                        <div class="trend-value" id="stats-spike-count" style="color: var(--accent-danger);">0</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ================= 4. BUDGET MANAGEMENT VIEW ================= -->
+                <section class="view-section" id="view-budgets">
+                    <!-- Top Overall Budget Setting Card -->
+                    <div class="glass-card" style="margin-bottom: 30px;">
+                        <h3 class="section-title"><i class="fa-solid fa-pen-to-square text-blue"></i> Global Monthly Budgets</h3>
+                        <form id="global-budget-form" onsubmit="event.preventDefault(); updateGlobalBudget();" style="display: flex; align-items: flex-end; gap: 20px; flex-wrap: wrap;">
+                            <div class="form-group" style="flex: 1; min-width: 200px; margin-bottom: 0;">
+                                <label class="form-label" for="setting-monthly-budget">MONTHLY TARGET BUDGET ($)</label>
+                                <div class="input-wrapper">
+                                    <input type="number" id="setting-monthly-budget" class="form-input" placeholder="e.g. 2000" style="padding-left: 16px;" required>
+                                </div>
+                            </div>
+                            <div class="form-group" style="flex: 1; min-width: 200px; margin-bottom: 0;">
+                                <label class="form-label" for="setting-savings-goal">SAVINGS TARGET PERCENTAGE (%)</label>
+                                <div class="input-wrapper">
+                                    <input type="number" min="0" max="99" id="setting-savings-goal" class="form-input" placeholder="e.g. 20" style="padding-left: 16px;" required>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn-primary" style="width: auto; padding: 14px 24px;">
+                                Apply Budgets <i class="fa-solid fa-circle-check"></i>
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Category Budgets Grid -->
+                    <div>
+                        <h3 class="section-title"><i class="fa-solid fa-list-check"></i> Category Specific Budgets</h3>
+                        <div class="budget-grid" id="category-budgets-grid">
+                            <!-- Category Budgets inserted dynamically via JS -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ================= 5. PROFILE & SETTINGS VIEW ================= -->
+                <section class="view-section" id="view-settings">
+                    <div class="settings-grid">
+                        <!-- Profile Card -->
+                        <div class="glass-card profile-card">
+                            <div class="profile-avatar-large" id="settings-avatar-letters">US</div>
+                            <h3 class="auth-title" id="settings-profile-name" style="margin-bottom: 4px;">User</h3>
+                            <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 24px;" id="settings-profile-email">user@example.com</p>
+                            
+                            <form id="profile-edit-form" onsubmit="event.preventDefault(); saveProfileSettings();" style="width: 100%; text-align: left;">
+                                <div class="form-group">
+                                    <label class="form-label" for="edit-profile-name">NAME</label>
+                                    <input type="text" id="edit-profile-name" class="form-input" style="padding-left: 16px;" required>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="edit-profile-role">ROLE</label>
+                                    <input type="text" id="edit-profile-role" class="form-input" style="padding-left: 16px;" required>
+                                </div>
+                                <button type="submit" class="btn-primary" style="padding: 10px;">Save Profile</button>
+                            </form>
+                        </div>
+
+                        <!-- System Settings -->
+                        <div class="glass-card">
+                            <h3 class="section-title"><i class="fa-solid fa-gears"></i> Application Preferences</h3>
+                            <div class="settings-list">
+                                <!-- Dark Theme Toggle -->
+                                <div class="setting-row">
+                                    <div class="setting-info">
+                                        <div class="setting-title">Light / Dark theme</div>
+                                        <div class="setting-desc">Switch between Neon Dark Mode and Teal Light Mode.</div>
+                                    </div>
+                                    <label class="switch">
+                                        <input type="checkbox" id="settings-theme-toggle" onchange="toggleTheme()">
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+
+                                <!-- Alerts Toggle -->
+                                <div class="setting-row">
+                                    <div class="setting-info">
+                                        <div class="setting-title">Spike Warnings & Alerts</div>
+                                        <div class="setting-desc">Enable cognitive algorithms to notify you on expense anomalies.</div>
+                                    </div>
+                                    <label class="switch">
+                                        <input type="checkbox" id="settings-alerts-toggle" checked onchange="toggleAlertsPref()">
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+
+                                <!-- Reset data -->
+                                <div class="setting-row" style="border-bottom: none; padding-bottom: 0;">
+                                    <div class="setting-info">
+                                        <div class="setting-title">Dangerous Territory</div>
+                                        <div class="setting-desc">Clear local transaction history and re-populate fresh mockup values.</div>
+                                    </div>
+                                    <button class="btn-primary" style="background: var(--accent-danger); box-shadow: var(--glow-danger); width: auto; padding: 10px 16px;" onclick="resetToMockData()">
+                                        Factory Reset <i class="fa-solid fa-trash-can"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- ================= FLOATING ACTION MODAL SHEET (QUICK ADD) ================= -->
+    <div class="modal-overlay" id="quick-add-modal" onclick="closeQuickAddModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fa-solid fa-circle-plus"></i> Quick Log</h3>
+                <button class="modal-close" onclick="closeQuickAddModal(null)"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body">
+                <form id="quick-add-form" onsubmit="event.preventDefault(); submitTransactionForm(true);">
+                    <!-- Mode Selector -->
+                    <div class="transaction-type-selector">
+                        <div class="type-btn active expense" id="modal-type-expense" onclick="setFormType('expense', true)">Expense</div>
+                        <div class="type-btn income" id="modal-type-income" onclick="setFormType('income', true)">Income</div>
+                    </div>
+
+                    <!-- Big Amount Input -->
+                    <div class="amount-input-wrapper">
+                        <div class="form-label" style="text-align: center;">AMOUNT</div>
+                        <input type="number" step="0.01" min="0.01" class="amount-input" id="modal-amount" placeholder="0.00" required>
+                    </div>
+
+                    <!-- Category Selection -->
+                    <div class="form-group">
+                        <label class="form-label" for="modal-category">CATEGORY</label>
+                        <div class="input-wrapper">
+                            <select id="modal-category" class="form-input" style="padding-left: 16px; appearance: none;" required>
+                                <!-- Options populated via JS -->
+                            </select>
+                            <i class="fa-solid fa-chevron-down" style="position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--text-muted);"></i>
+                        </div>
+                    </div>
+
+                    <!-- Date Picker -->
+                    <div class="form-group">
+                        <label class="form-label" for="modal-date">DATE</label>
+                        <div class="input-wrapper">
+                            <input type="date" id="modal-date" class="form-input" style="padding-left: 16px;" required>
+                        </div>
+                    </div>
+
+                    <!-- Description -->
+                    <div class="form-group">
+                        <label class="form-label" for="modal-desc">MEMO / DESCRIPTION</label>
+                        <div class="input-wrapper">
+                            <input type="text" id="modal-desc" class="form-input" placeholder="e.g. Starbucks Coffee..." required>
+                            <i class="fa-solid fa-pen-nib input-icon"></i>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-primary" style="margin-top: 20px;">
+                        Save Record <i class="fa-solid fa-circle-check"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= ALERTS & BUDGET WARNINGS MODAL ================= -->
+    <div class="modal-overlay" id="alerts-modal" onclick="closeAlertsModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fa-solid fa-bell text-warning"></i> Notifications Center</h3>
+                <button class="modal-close" onclick="closeAlertsModal(null)"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body" style="max-height: 400px; overflow-y: auto;" id="notifications-modal-body">
+                <!-- Notifications populated via JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Action Button for easy entry -->
+    <button class="fab-btn" id="app-fab" style="display: none;" onclick="openQuickAddModal()" title="Add Transaction">
+        <i class="fa-solid fa-plus"></i>
+    </button>
+
+    <!-- JS Libraries CDNs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- App Logic -->
+    <script src="app.js"></script>
+</body>
+</html>
