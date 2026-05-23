@@ -22,84 +22,20 @@ let state = {
     }
 };
 
-const API_BASE = "/api";
+const TEMP_USER = {
+    id: "temp-user",
+    name: "Demo User",
+    email: "demo@example.com",
+    password: "demo123",
+    role: "Project Reviewer"
+};
 
 function getUserId() {
     return state.user && state.user.id ? state.user.id : null;
 }
 
-async function apiRequest(path, options = {}) {
-    const headers = {
-        "Content-Type": "application/json",
-        ...(options.headers || {})
-    };
-
-    const userId = getUserId();
-    if (userId) {
-        headers["x-user-id"] = String(userId);
-    }
-
-    const response = await fetch(`${API_BASE}${path}`, {
-        ...options,
-        headers
-    });
-
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-        throw new Error(data.message || "Database request failed.");
-    }
-    return data;
-}
-
-function toDateOnly(value) {
-    return String(value || "").split("T")[0];
-}
-
-function mapExpenseRow(row) {
-    return {
-        id: `expense-${row.id}`,
-        dbId: row.id,
-        type: "expense",
-        amount: Number(row.amount),
-        category: row.category || "Other",
-        date: toDateOnly(row.expense_date),
-        desc: row.title || row.notes || "Expense",
-        payment_method: row.payment_method || "Cash",
-        notes: row.notes || ""
-    };
-}
-
-function mapIncomeRow(row) {
-    return {
-        id: `income-${row.id}`,
-        dbId: row.id,
-        type: "income",
-        amount: Number(row.amount),
-        category: "Other",
-        date: toDateOnly(row.income_date),
-        desc: row.source || "Income"
-    };
-}
-
-async function loadDatabaseState() {
-    if (!getUserId()) return;
-
-    const [expensesData, incomeData, budgetsData, alertsData] = await Promise.all([
-        apiRequest("/expenses"),
-        apiRequest("/income"),
-        apiRequest("/budgets"),
-        apiRequest("/alerts")
-    ]);
-
-    const expenses = (expensesData.expenses || []).map(mapExpenseRow);
-    const income = (incomeData.income || []).map(mapIncomeRow);
-    state.transactions = [...expenses, ...income].sort((a, b) => new Date(b.date) - new Date(a.date));
-    state.alerts = alertsData.alerts || [];
-
-    (budgetsData.budgets || []).forEach((budget) => {
-        state.budgets.categories[budget.category] = Number(budget.monthly_limit);
-    });
-
+async function loadLocalState() {
+    // GitHub Pages is static hosting, so all data stays in localStorage.
     saveState();
 }
 
@@ -184,16 +120,8 @@ async function initApp() {
 
     // Check if user is logged in
     if (state.user) {
-        try {
-            await loadDatabaseState();
-            showApp();
-        } catch (err) {
-            console.error(err);
-            state.user = null;
-            saveState();
-            showAuth();
-            showToast("Database Offline", "Please start the backend and MySQL, then sign in again.", "danger");
-        }
+        await loadLocalState();
+        showApp();
     } else {
         showAuth();
     }
@@ -201,6 +129,17 @@ async function initApp() {
 
 function saveState() {
     localStorage.setItem("vortex_state", JSON.stringify(state));
+}
+
+function getStoredUsers() {
+    const savedUsers = localStorage.getItem("vortex_users");
+    const users = savedUsers ? JSON.parse(savedUsers) : [];
+    const hasTempUser = users.some(user => user.email === TEMP_USER.email);
+    return hasTempUser ? users : [TEMP_USER, ...users];
+}
+
+function saveStoredUsers(users) {
+    localStorage.setItem("vortex_users", JSON.stringify(users));
 }
 
 // Generate realistic data covering the last 30 days with synthetic spikes
@@ -516,7 +455,7 @@ function setFormType(type, isModal) {
     }
 }
 
-async function submitTransactionForm(isModal) {
+function submitTransactionForm(isModal) {
     const prefix = isModal ? 'modal' : 'form';
     const amountEl = document.getElementById(`${prefix}-amount`);
     const categoryEl = document.getElementById(`${prefix}-category`);
@@ -547,77 +486,47 @@ async function submitTransactionForm(isModal) {
         return;
     }
 
-    try {
-        let response;
-        if (activeFormType === "expense") {
-            response = await apiRequest("/expenses", {
-                method: "POST",
-                body: JSON.stringify({
-                    title: desc,
-                    amount,
-                    category,
-                    payment_method: "Cash",
-                    expense_date: date,
-                    notes: desc
-                })
-            });
-        } else {
-            response = await apiRequest("/income", {
-                method: "POST",
-                body: JSON.stringify({
-                    source: desc,
-                    amount,
-                    income_date: date
-                })
-            });
-        }
+    const newTx = {
+        id: `tx-${Date.now()}`,
+        type: activeFormType,
+        amount: amount,
+        category: category,
+        date: date,
+        desc: desc
+    };
 
-        await loadDatabaseState();
+    state.transactions.unshift(newTx);
+    saveState();
 
-        // Reset inputs
-        amountEl.value = "";
-        descEl.value = "";
+    // Reset inputs
+    amountEl.value = "";
+    descEl.value = "";
 
-        if (isModal) {
-            closeQuickAddModal();
-        }
-
-        // Show feedback
-        showToast("Transaction Logged", `Successfully saved $${amount.toFixed(2)} under ${category}.`, "success");
-
-        if (response && response.warning) {
-            showToast("Anomaly Detected", response.warning, "danger");
-            updateNotificationIconBadge(true);
-        }
-
-        // Refresh view
-        const currentActiveView = document.querySelector(".view-section.active").id.replace("view-", "");
-        switchView(currentActiveView);
-    } catch (err) {
-        showToast("Database Error", err.message, "danger");
+    if (isModal) {
+        closeQuickAddModal();
     }
+
+    // Show feedback
+    showToast("Transaction Logged", `Successfully saved $${amount.toFixed(2)} under ${category}.`, "success");
+
+    if (activeFormType === 'expense') {
+        detectAndAlertSpike(newTx);
+    }
+
+    // Refresh view
+    const currentActiveView = document.querySelector(".view-section.active").id.replace("view-", "");
+    switchView(currentActiveView);
 }
 
-async function deleteTransaction(id) {
+function deleteTransaction(id) {
     if (confirm("Permanently delete this transaction record?")) {
-        const tx = state.transactions.find(t => String(t.id) === String(id));
-        if (!tx || !tx.dbId) {
-            showToast("Error", "Could not find the selected database record.", "danger");
-            return;
-        }
+        state.transactions = state.transactions.filter(t => t.id !== id);
+        saveState();
+        showToast("Deleted", "Transaction removed from ledger.", "warning");
 
-        try {
-            const route = tx.type === "income" ? "/income" : "/expenses";
-            await apiRequest(`${route}/${tx.dbId}`, { method: "DELETE" });
-            await loadDatabaseState();
-            showToast("Deleted", "Transaction removed from MySQL ledger.", "warning");
-
-            // Refresh currently active view
-            const currentActiveView = document.querySelector(".view-section.active").id.replace("view-", "");
-            switchView(currentActiveView);
-        } catch (err) {
-            showToast("Database Error", err.message, "danger");
-        }
+        // Refresh currently active view
+        const currentActiveView = document.querySelector(".view-section.active").id.replace("view-", "");
+        switchView(currentActiveView);
     }
 }
 
@@ -1628,7 +1537,7 @@ function renderBudgetsView() {
     });
 }
 
-async function updateGlobalBudget() {
+function updateGlobalBudget() {
     const globalLimit = parseFloat(document.getElementById("setting-monthly-budget").value);
     const savingsGoal = parseInt(document.getElementById("setting-savings-goal").value);
 
@@ -1645,24 +1554,11 @@ async function updateGlobalBudget() {
     state.budgets.savingsGoal = savingsGoal;
     saveState();
 
-    try {
-        await Promise.all(Object.entries(state.budgets.categories).map(([category, monthlyLimit]) => (
-            apiRequest("/budgets", {
-                method: "POST",
-                body: JSON.stringify({ category, monthly_limit: monthlyLimit })
-            })
-        )));
-        await loadDatabaseState();
-    } catch (err) {
-        showToast("Database Error", err.message, "danger");
-        return;
-    }
-
     showToast("Budgets Configured", "Global target budgets successfully applied to system profiles.", "success");
     switchView('budgets');
 }
 
-async function updateCategoryLimit(cat) {
+function updateCategoryLimit(cat) {
     const inputVal = parseFloat(document.getElementById(`budget-input-${cat}`).value);
 
     if (isNaN(inputVal) || inputVal < 0) {
@@ -1670,22 +1566,11 @@ async function updateCategoryLimit(cat) {
         return;
     }
 
-    try {
-        const response = await apiRequest("/budgets", {
-            method: "POST",
-            body: JSON.stringify({ category: cat, monthly_limit: inputVal })
-        });
-        state.budgets.categories[cat] = inputVal;
-        await loadDatabaseState();
-        showToast("Limit Updated", `Updated ${cat} budget threshold to $${inputVal}.`, "success");
-        if (response.alert) {
-            showToast("Budget Alert", response.alert.message, "warning");
-            updateNotificationIconBadge(true);
-        }
-        renderBudgetsView();
-    } catch (err) {
-        showToast("Database Error", err.message, "danger");
-    }
+    state.budgets.categories[cat] = inputVal;
+    saveState();
+
+    showToast("Limit Updated", `Updated ${cat} budget threshold to $${inputVal}.`, "success");
+    renderBudgetsView();
 }
 
 // 4. SETTINGS VIEW
@@ -1769,22 +1654,12 @@ function updateNotificationIconBadge(forceDot = false) {
     }
 }
 
-async function openAlertsModal() {
+function openAlertsModal() {
     const modal = document.getElementById("alerts-modal");
     modal.style.display = "flex";
 
     const body = document.getElementById("notifications-modal-body");
     body.innerHTML = "";
-
-    if (getUserId()) {
-        try {
-            const data = await apiRequest("/alerts");
-            state.alerts = data.alerts || [];
-            saveState();
-        } catch (err) {
-            showToast("Database Error", err.message, "danger");
-        }
-    }
 
     const alerts = getSystemNotifications();
 
@@ -1866,7 +1741,7 @@ function exportToPDF() {
 }
 
 // ================= AUTHENTICATION HANDLER =================
-async function handleAuth(mode) {
+function handleAuth(mode) {
     const email = document.getElementById(`${mode}-email`).value.trim();
     const password = document.getElementById(`${mode}-password`).value;
 
@@ -1875,41 +1750,49 @@ async function handleAuth(mode) {
         return;
     }
 
-    try {
-        if (mode === 'signup') {
-            const name = document.getElementById("signup-name").value.trim();
-            if (!name) {
-                showToast("Failed", "Full Name is required for portfolio creation.", "danger");
-                return;
-            }
-            const data = await apiRequest("/auth/register", {
-                method: "POST",
-                body: JSON.stringify({ name, email, password })
-            });
-            state.user = data.user;
-        } else {
-            const data = await apiRequest("/auth/login", {
-                method: "POST",
-                body: JSON.stringify({ email, password })
-            });
-            state.user = data.user;
+    const users = getStoredUsers();
+
+    if (mode === 'signup') {
+        const name = document.getElementById("signup-name").value.trim();
+        if (!name) {
+            showToast("Failed", "Full Name is required for portfolio creation.", "danger");
+            return;
+        }
+        if (users.some(user => user.email.toLowerCase() === email.toLowerCase())) {
+            showToast("Failed", "This email is already registered in this browser.", "danger");
+            return;
         }
 
-        await loadDatabaseState();
-        saveState();
-        showToast("Access Granted", `Welcome back, ${state.user.name}! Ready to audit.`, "success");
-        showApp();
-    } catch (err) {
-        showToast("Access Denied", err.message, "danger");
+        const newUser = {
+            id: `local-${Date.now()}`,
+            name,
+            email,
+            password,
+            role: "Project Reviewer"
+        };
+        users.push(newUser);
+        saveStoredUsers(users);
+        state.user = { id: newUser.id, name: newUser.name, email: newUser.email, role: newUser.role };
+    } else {
+        const user = users.find(item => item.email.toLowerCase() === email.toLowerCase() && item.password === password);
+        if (!user) {
+            showToast("Access Denied", "Invalid email or password.", "danger");
+            return;
+        }
+        state.user = { id: user.id, name: user.name, email: user.email, role: user.role || "Project Reviewer" };
     }
+
+    saveState();
+    showToast("Access Granted", `Welcome back, ${state.user.name}! Ready to audit.`, "success");
+    showApp();
 }
 
 function handleLogout() {
-    if (confirm("Disconnect database portfolio?")) {
+    if (confirm("Sign out of this local portfolio?")) {
         state.user = null;
         saveState();
         showAuth();
-        showToast("Signed Out", "Portfolio database disconnected.", "warning");
+        showToast("Signed Out", "Portfolio disconnected.", "warning");
     }
 }
 

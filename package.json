@@ -1,19 +1,10 @@
 {
   "name": "smart-expense-tracker",
   "version": "1.0.0",
-  "description": "Smart Expense Tracker with Express and MySQL integration",
-  "main": "server/server.js",
+  "description": "Static Smart Expense Tracker for GitHub Pages",
+  "main": "app.js",
   "scripts": {
-    "start": "node server/server.js",
-    "dev": "node --watch server/server.js",
-    "db:test": "node server/scripts/testDb.js",
-    "db:setup": "node server/scripts/setupDb.js"
-  },
-  "dependencies": {
-    "bcrypt": "^5.1.1",
-    "cors": "^2.8.5",
-    "dotenv": "^16.4.7",
-    "express": "^4.21.2",
-    "mysql2": "^3.11.5"
+    "start": "python -m http.server 5000",
+    "dev": "python -m http.server 5000"
   }
 }
